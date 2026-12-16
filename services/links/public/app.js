@@ -44,33 +44,32 @@
     $('status').hidden = !text;
   }
 
-  // Меняем только подпись: значок копирования у кнопки остаётся.
+  // Как в мини-плеере приложения: подпись не трогаем, значок копирования на время сменяется галочкой.
   async function copy(text, button) {
     await navigator.clipboard.writeText(text);
-    const label = button.querySelector('.label') || button;
-    const was = label.textContent;
-    label.textContent = 'Скопировано';
-    button.disabled = true;
-    setTimeout(() => {
-      label.textContent = was;
-      button.disabled = false;
-    }, COPIED_MS);
+    button.classList.add('copied');
+    clearTimeout(button.copiedTimer);
+    button.copiedTimer = setTimeout(() => button.classList.remove('copied'), COPIED_MS);
   }
 
-  // Два квадратика, как у кнопки «Скопировать ссылку на страницу» в index.html.
+  // Два квадратика и галочка, как у кнопки «Скопировать ссылку на страницу» в index.html.
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  function copyIcon() {
+  function icon(className, shapes) {
     const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'copy-icon');
+    svg.setAttribute('class', className);
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
-    const rect = document.createElementNS(SVG_NS, 'rect');
-    for (const [k, v] of Object.entries({ x: 9, y: 9, width: 11, height: 11, rx: 2 })) rect.setAttribute(k, v);
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', 'M5 15V6a2 2 0 0 1 2-2h9');
-    svg.append(rect, path);
+    for (const [tag, attrs] of shapes) {
+      const shape = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) shape.setAttribute(k, v);
+      svg.append(shape);
+    }
     return svg;
   }
+  const copyIcons = () => [
+    icon('copy-icon', [['rect', { x: 9, y: 9, width: 11, height: 11, rx: 2 }], ['path', { d: 'M5 15V6a2 2 0 0 1 2-2h9' }]]),
+    icon('copy-icon done-icon', [['path', { d: 'M5 12.5l4.5 4.5L19 7.5' }]]),
+  ];
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -102,7 +101,7 @@
       open.target = '_blank';
       open.rel = 'noopener noreferrer';
       const copyButton = element('button', 'ghost copy');
-      copyButton.append(copyIcon(), element('span', 'label', 'Скопировать'));
+      copyButton.append(...copyIcons(), element('span', 'label', 'Скопировать'));
       copyButton.type = 'button';
       copyButton.onclick = () => copy(result.url, copyButton);
       actions.append(open, copyButton);

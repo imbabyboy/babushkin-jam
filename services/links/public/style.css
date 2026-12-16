@@ -55,6 +55,8 @@ button, .open { font: inherit; cursor: pointer; }
 .dash { padding-right: 12px; color: var(--faint); }
 .copy { display: inline-flex; align-items: center; gap: 6px; }
 .copy-icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.copy .done-icon, .copy.copied .copy-icon:not(.done-icon) { display: none; }
+.copy.copied .done-icon { display: block; color: var(--accent); }
 /* «Скопировать ссылку на страницу» — как «Скопировать» у сервисов: серая, со значком. */
 .share { align-self: flex-start; padding-left: 4px; }
 button:disabled { cursor: default; }
