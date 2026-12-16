@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('desktop', {
   saveQueue: (tracks, currentId) => ipcRenderer.invoke('yjam:save-queue', tracks, currentId),
   resetPlayback: () => ipcRenderer.invoke('yjam:reset-playback'),
   onPlaybackReset: (fn) => ipcRenderer.on('yjam:playback-reset', () => fn()),
+  onOpenQueue: (fn) => ipcRenderer.on('yjam:open-queue', () => fn()),
   dragWindow: (on) => ipcRenderer.invoke('yjam:drag-window', on),
   playFromQueue: (index, id, albumId) => ipcRenderer.invoke('yjam:queue-play', index, id, albumId),
   setMode: (mode) => ipcRenderer.invoke('yjam:set-mode', mode),

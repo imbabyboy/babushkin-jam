@@ -230,10 +230,13 @@
 
   // Высота — по содержимому: в попапе у разных разделов она разная. Меню под гаечным ключом лежит
   // поверх страницы и в её высоту не входит, а обрезать его нельзя.
+  // Дробную высоту округляем вверх: offsetHeight округляет вниз, и окно выходило на долю пикселя ниже страницы.
+  // Тогда появлялась полоса прокрутки, текст переносился, страница вырастала, полоса пропадала — и так по кругу.
   const menu = document.getElementById('menu');
-  const reportHeight = () => desktop.setHeight(
-    Math.max(document.body.offsetHeight, menu.hidden ? 0 : menu.offsetTop + menu.offsetHeight + 10),
-  );
+  const reportHeight = () => desktop.setHeight(Math.max(
+    Math.ceil(document.body.getBoundingClientRect().height),
+    menu.hidden ? 0 : Math.ceil(menu.getBoundingClientRect().bottom - document.body.getBoundingClientRect().top) + 10,
+  ));
   const watcher = new ResizeObserver(reportHeight);
   for (const node of [document.body, menu]) watcher.observe(node);
 })();

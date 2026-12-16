@@ -398,9 +398,12 @@ function watchMusicReloads(contents) {
 // ---------- режимы окон ----------
 function setMode(mode) {
   if (!MODES[mode]) return;
+  const collapsing = prefs().mode === 'full' && mode === 'mini';
   closeSettings();
   store.set({ mode });
   applyMode(mode);
+  // Свернули окно в плеер: сразу раскрываем плейлист, чтобы было видно, что играет дальше.
+  if (collapsing) miniWindow.webContents.send('yjam:open-queue');
   refreshMenus(true);
 }
 
