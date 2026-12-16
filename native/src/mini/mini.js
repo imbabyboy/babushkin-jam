@@ -269,6 +269,8 @@
     desktop.closeSettings();
     setPanel(openPanel === name ? null : name);
   };
+  // Окно свернули в плеер (main.js, setMode). В нано плейлист открыть нечем и закрыть тоже.
+  desktop.onOpenQueue(() => { if (document.body.dataset.view !== 'nano' && openPanel !== 'queue') setPanel('queue'); });
 
   // ---------- плейлист ----------
   let queueTimer = null;
