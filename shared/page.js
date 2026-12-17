@@ -445,6 +445,21 @@
   const DIRECT_WAIT_MS = 5000;
   const DIRECT_FROM = 'web-album-track-track-main';
 
+  // Через пару секунд после загрузки страницы сайт сам включает прошлый трек аккаунта: подключается
+  // к синхронизации устройств (Ynison) и берёт оттуда очередь, на паузе. Включённый раньше трек он перебивал:
+  // ссылка после перезагрузки играла секунду и сменялась прошлым треком (17 декабря 2026).
+  // Поэтому ждём, пока сайт покажет свой трек; у аккаунта без прошлого трека — до SITE_BOOT_WAIT_MS с загрузки.
+  const SITE_BOOT_WAIT_MS = 8000;
+  const SITE_BOOT_GRACE_MS = 500; // сайт показал трек, но ещё дописывает очередь
+  let siteBooted = false;
+
+  async function waitSiteBoot() {
+    if (siteBooted || performance.now() > SITE_BOOT_WAIT_MS) { siteBooted = true; return; }
+    const shown = await waitFor(() => currentTrack() || performance.now() > SITE_BOOT_WAIT_MS, SITE_BOOT_WAIT_MS);
+    if (shown && shown !== true) await sleep(SITE_BOOT_GRACE_MS);
+    siteBooted = true;
+  }
+
   async function playDirect(id, albumId, cancelled) {
     const player = findSitePlayer();
     if (!albumId || !player || typeof player.playContext !== 'function') return false;
@@ -491,6 +506,9 @@
     const cancelled = () => gen !== playGen;
     const CANCELLED = { ok: false, cancelled: true, error: 'отменено новой командой' };
 
+    if (isPlaying(id)) return { ok: true, via: 'same-page', method: 'already' };
+    await waitSiteBoot();
+    if (cancelled()) return CANCELLED;
     if (isPlaying(id)) return { ok: true, via: 'same-page', method: 'already' };
     if (await playDirect(id, albumId, cancelled)) return { ok: true, via: 'player', method: 'context' };
     if (cancelled()) return CANCELLED;
@@ -1015,6 +1033,7 @@
       const track = pathname.match(/^\/album\/(\d+)\/track\/(\d+)\/?$/) || pathname.match(/^\/track\/(\d+)\/?$/);
       if (track) return playTrack(track.length === 3 ? { albumId: track[1], id: track[2] } : { id: track[1] });
       const entity = pathname.match(/^\/(album|artist)\/(\d+)\/?$/);
+      await waitSiteBoot(); // и для плейлиста: прошлый трек сайта перебил бы нажатую «Воспроизведение»
       if (entity && await playEntityDirect(entity[1], entity[2])) return { ok: true, via: 'player', method: 'context' };
       if (location.pathname !== pathname) {
         const via = await waitFor(() => spaNavigate(path), SPA_WAIT_MS);
