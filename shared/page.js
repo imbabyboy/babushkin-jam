@@ -876,7 +876,8 @@
     return check();
   }
 
-  async function restorePlayback({ id, albumId, position, paused }) {
+  // keepOther: сайт сам вернул другой трек аккаунта (его слушали на другом устройстве) — его и оставляем.
+  async function restorePlayback({ id, albumId, position, paused, keepOther }) {
     const wanted = String(id);
     const isWanted = () => {
       const track = currentTrack();
@@ -887,6 +888,8 @@
       return isWanted() && !!el && !el.paused && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
     };
     await waitUntil(isWanted, RESTORE_TRACK_WAIT_MS);
+    const shown = currentTrack();
+    if (keepOther && shown && !isWanted()) return { ok: true, skipped: true, shown: String(shown.id) };
     if (isWanted()) {
       if (snapshot().paused) await commands.play();
     } else {

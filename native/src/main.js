@@ -25,6 +25,8 @@ const PLAYBACK_END_MARGIN_SEC = 5; // с самого конца начинат�
 const PLAYBACK_QUEUE_MAX = 1000;
 const RESTORE_TIMEOUT_MS = 60000;
 const RESTORE_ROOM_WAIT_MS = 5000; // столько ждём ответа сервера, одни ли мы в комнате
+// Дольше — музыку могли слушать на другом устройстве: возвращать прошлый трек значит перебить то, что там играло.
+const RESTORE_FRESH_MS = 10 * 60 * 1000;
 const STATUS_TIMEOUT_MS = 2500;
 const MESSAGE_TIMEOUT_MS = 15000;
 const RETRY_LOAD_MS = 5000;
@@ -90,6 +92,7 @@ let linkOpening = false; // ссылка включается: плеер пиш
 let playbackStore = null; // трек, время и плейлист: меняются часто, поэтому не в настройках
 let restoreState = 'waiting'; // waiting, reload (страница перезагружается), running, done
 let restoreWaitFrom = 0;
+let restoreAfterReload = false; // Cmd+R: возвращаем как было, даже если сайт показал другой трек
 let playbackSavedAt = 0;
 let playbackForgotten = false; // сбросили: снова запоминаем, только когда музыку включат
 let latestQueue = null;
@@ -151,6 +154,7 @@ function rememberPlayback(status, force = false) {
       albumId: track.albumId ? String(track.albumId) : null,
       position: nearEnd ? 0 : Math.round(player.position),
       paused: !!player.paused,
+      savedAt: Date.now(),
     },
   });
 }
@@ -165,6 +169,18 @@ function forgetPlayback() {
   playbackStore.remove(['playback', 'queue']);
 }
 
+// Сохранённое при выходе, если с тех пор прошло не больше RESTORE_FRESH_MS. Старое не возвращаем.
+function savedPlayback() {
+  const { playback } = playbackStore.get({ playback: null });
+  return playback && Date.now() - (playback.savedAt || 0) <= RESTORE_FRESH_MS ? playback : null;
+}
+
+// Прошлое не возвращаем: плеер показывает плейлист сайта, а не сохранённый.
+function dropSavedPlayback() {
+  forgetPlayback();
+  if (miniWindow) miniWindow.webContents.send('yjam:playback-reset');
+}
+
 // Кнопка «Сбросить»: на паузе трек и список больше не запоминаем, иначе после перезапуска они вернулись бы.
 function resetPlayback() {
   forgetPlayback();
@@ -175,7 +191,7 @@ function resetPlayback() {
 
 // Есть что возвращать, но ещё не вернули: окна пишут «Загрузка…», а не случайный трек, показанный сайтом.
 function isRestoring() {
-  return restoreState !== 'done' && prefs().rememberPlayback && !!playbackStore.get({ playback: null }).playback;
+  return restoreState !== 'done' && prefs().rememberPlayback && !!savedPlayback();
 }
 
 // Кроме нас в комнате кто-то есть: трек и время задаёт она. Один в комнате — она подстраивается под нас.
@@ -185,10 +201,17 @@ function roomDecides(status) {
 }
 
 // Трек придётся включить, поэтому на это время выключаем звук окна.
+// После запуска возвращаем, только если вышли недавно и сайт показал тот же трек: другой трек значит,
+// что музыку слушали на другом устройстве, и его не перебиваем. После Cmd+R возвращаем всегда.
 async function restorePlayback(status) {
   if (restoreState !== 'waiting' || !status.player || !status.player.ok) return;
-  const { playback } = playbackStore.get({ playback: null });
-  if (!prefs().rememberPlayback || !playback) {
+  if (!prefs().rememberPlayback) {
+    restoreState = 'done';
+    return;
+  }
+  const playback = savedPlayback();
+  if (!playback) {
+    if (playbackStore.get({ playback: null }).playback) dropSavedPlayback();
     restoreState = 'done';
     return;
   }
@@ -201,6 +224,8 @@ async function restorePlayback(status) {
     return;
   }
   restoreState = 'running';
+  const keepOther = !restoreAfterReload;
+  restoreAfterReload = false;
   const contents = musicContents();
   let onNavigate = null;
   const navigated = new Promise((resolve) => { onNavigate = resolve; });
@@ -208,11 +233,12 @@ async function restorePlayback(status) {
   contents.setAudioMuted(true);
   try {
     const result = await Promise.race([
-      askMusic({ type: 'yjam:restore', ...playback, timeoutMs: RESTORE_TIMEOUT_MS }, RESTORE_TIMEOUT_MS),
+      askMusic({ type: 'yjam:restore', ...playback, keepOther, timeoutMs: RESTORE_TIMEOUT_MS }, RESTORE_TIMEOUT_MS),
       navigated.then(() => ({ ok: false, error: 'страница перезагрузилась' })),
     ]);
     // На сайт с аккаунтом можно посмотреть только у автора: по этой записи видно, что случилось при запуске.
     playbackStore.set({ lastRestore: { result, track: playback.id, position: playback.position } });
+    if (result && result.skipped) dropSavedPlayback();
   } finally {
     if (!contents.isDestroyed()) {
       contents.removeListener('did-navigate', onNavigate);
@@ -228,6 +254,7 @@ async function restorePlayback(status) {
 function reloadMusic() {
   rememberPlayback(lastStatus.status, true);
   restoreState = 'reload';
+  restoreAfterReload = true;
   musicContents().reload();
 }
 
