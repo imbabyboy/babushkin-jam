@@ -27,7 +27,7 @@ jobs:
           sh -n tools/build.sh
 
       - name: Обновление приложения
-        run: node --test native/test/updater.test.js
+        run: node --test native/test/updater.test.js native/test/queue-merge.test.js
 
       - name: manifest.json и сборка расширения
         run: |

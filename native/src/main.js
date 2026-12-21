@@ -99,6 +99,7 @@ let latestQueue = null;
 let waveLeft = false;    // скрытое окно увели с «Моей волны»: при показе вернуть
 let waveMoving = false;
 let waveRetryAt = 0;
+let stillCss = null;     // скрытому окну выключили плавные переходы: обещание с ключом insertCSS
 let waveOff = false;     // сайт перезагрузился на таком переходе: больше не трогаем, чтобы не рвать музыку
 
 // Должно быть до готовности приложения. Звук не ждёт клика по странице: иначе кнопки плеера
@@ -498,6 +499,24 @@ async function syncWave() {
   if (mainWindow && musicVisible() !== visible) syncWave();
 }
 
+// ---------- скрытое окно не рисует ----------
+// Троттлинг выключен, поэтому плавная полоса прогресса сайта перерисовывала бы и скрытое окно, на полной частоте
+// экрана: при игре видеопроцесс брал 57 %, без переходов — 3 % (замер 22 декабря 2026). view.setVisible(false)
+// не помогает. Таймеры и сама музыка от этого не меняются.
+const STILL_CSS = '*, *::before, *::after { transition: none !important; }';
+
+function syncStill() {
+  const contents = musicContents();
+  if (!mainWindow || !contents) return;
+  const hidden = !musicVisible();
+  if (hidden && !stillCss) {
+    stillCss = contents.insertCSS(STILL_CSS).catch(() => null);
+  } else if (!hidden && stillCss) {
+    stillCss.then((key) => key && contents.removeInsertedCSS(key)).catch(() => {});
+    stillCss = null;
+  }
+}
+
 // Клик по значку в Доке и повторный запуск: показываем то, что открыто сейчас, а режим не меняем.
 // Плеер без булавки иначе было бы не достать из-под других окон. В режиме трея окон нет, открываем полное.
 function revealApp() {
@@ -559,7 +578,7 @@ function createMainWindow(startPath = null) {
   mainWindow.contentView.addChildView(musicView);
   layoutMusic();
   mainWindow.on('resize', () => { layoutMusic(); layoutSettings(); });
-  for (const event of ['show', 'hide', 'minimize', 'restore']) mainWindow.on(event, syncWave);
+  for (const event of ['show', 'hide', 'minimize', 'restore']) mainWindow.on(event, () => { syncStill(); syncWave(); });
   mainWindow.on('blur', () => { if (settingsHost === 'main') closeSettings(); });
 
   mainWindow.on('closed', () => {
@@ -585,6 +604,8 @@ function createMainWindow(startPath = null) {
   contents.on('enter-html-full-screen', () => { htmlFullScreen = true; layoutMusic(); });
   contents.on('leave-html-full-screen', () => { htmlFullScreen = false; layoutMusic(); });
   contents.on('did-finish-load', () => { if (restoreState === 'reload') restoreState = 'waiting'; });
+  contents.on('did-navigate', () => { stillCss = null; }); // стили пропадают вместе со страницей
+  contents.on('dom-ready', syncStill);
   watchMusicReloads(contents);
 
   // Ссылки «в новом окне»: Яндекс — внутри приложения (вход в аккаунт), остальное — в браузере.
