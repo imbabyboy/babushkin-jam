@@ -279,6 +279,7 @@
   let queueAgain = false;
   let queueTracks = [];
   let queueCurrentId = null;
+  let queueHeldSince = 0; // «Моя волна» подбирает новые песни, пока показываем прежние
   let queueShownCurrent = null;
   let queueFailed = false;
   let scrollToCurrent = false;
@@ -388,17 +389,15 @@
     return li;
   }
 
-  // Сайт знает только текущий альбом или плейлист. Поэтому сверху остаётся всё, что было раньше,
-  // а под ним идёт очередь сайта в её настоящем порядке: она учитывает и новые треки, и случайный порядок.
+  // Как складывается список — в queue-merge.js.
   function mergeQueue(queue) {
     if (!queue || !queue.ok) {
       queueFailed = !queueTracks.length && !!queue;
       return;
     }
     queueFailed = false;
-    const live = new Set(queue.tracks.map((t) => t.id));
-    const earlier = queueTracks.filter((t) => !live.has(t.id));
-    queueTracks = [...earlier.slice(-Math.max(0, QUEUE_MAX_ROWS - queue.tracks.length)), ...queue.tracks];
+    const before = { tracks: queueTracks, currentId: queueCurrentId, heldSince: queueHeldSince };
+    ({ tracks: queueTracks, heldSince: queueHeldSince } = mergeQueueTracks(before, queue, { maxRows: QUEUE_MAX_ROWS }));
     const now = queue.tracks[queue.current];
     if (now) queueCurrentId = now.id;
     else if (lastTrackId) queueCurrentId = lastTrackId;

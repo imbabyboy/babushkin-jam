@@ -738,7 +738,7 @@
       if (at === position) current = tracks.length;
       tracks.push(row);
     }
-    return { ok: true, tracks, current, total: list.length };
+    return { ok: true, tracks, current, total: list.length, vibe: isVibe(player) };
   }
 
   // Строка могла устареть: номер сверяем с треком, а если сайт его переставил — ищем трек по id.
