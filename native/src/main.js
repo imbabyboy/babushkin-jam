@@ -96,6 +96,10 @@ let restoreAfterReload = false; // Cmd+R: возвращаем как было, 
 let playbackSavedAt = 0;
 let playbackForgotten = false; // сбросили: снова запоминаем, только когда музыку включат
 let latestQueue = null;
+let waveLeft = false;    // скрытое окно увели с «Моей волны»: при показе вернуть
+let waveMoving = false;
+let waveRetryAt = 0;
+let waveOff = false;     // сайт перезагрузился на таком переходе: больше не трогаем, чтобы не рвать музыку
 
 // Должно быть до готовности приложения. Звук не ждёт клика по странице: иначе кнопки плеера
 // и горячие клавиши не включали бы музыку после запуска.
@@ -451,6 +455,49 @@ function toggleMini() {
   setMode(prefs().mode === 'mini' ? 'tray' : 'mini');
 }
 
+// ---------- «Моя волна» в скрытом окне ----------
+// Троттлинг у вида Музыки выключен (см. createMainWindow), поэтому анимация волны рисовалась бы и в скрытом
+// окне, на полной частоте экрана. Пока окна не видно, держим «Мне нравится», а при показе возвращаем волну.
+// Ушли с другой страницы — ничего не трогаем. Смотрим на само окно, а не на режим: так сюда попадают и запуск
+// сразу в плеере, и сворачивание в Док, и Cmd+H.
+const WAVE_MOVE_MS = 20000;
+const WAVE_RETRY_MS = 30000; // не вышло (например, нет входа в аккаунт) — не пробуем на каждом опросе
+
+function onWave() {
+  try { return new URL(musicContents().getURL()).pathname === '/'; } catch (e) { return false; }
+}
+
+const musicVisible = () => mainWindow.isVisible() && !mainWindow.isMinimized();
+
+async function syncWave() {
+  if (!mainWindow || waveMoving || waveOff || currentPage() !== 'music') return;
+  const visible = musicVisible();
+  if (visible) {
+    if (!waveLeft) return;
+    if (onWave()) { waveLeft = false; return; }
+  } else {
+    // Возврат прошлого трека и ссылка сами ходят по страницам: ждём, пока закончат.
+    if (!onWave() || restoreState !== 'done' || pendingLink || linkOpening || Date.now() < waveRetryAt) return;
+    waveLeft = true;
+  }
+  waveMoving = true;
+  const contents = musicContents();
+  let onNavigate = null;
+  const navigated = new Promise((resolve) => { onNavigate = resolve; });
+  contents.once('did-navigate', onNavigate); // переход внутри сайта это событие не вызывает, только перезагрузка
+  const result = await Promise.race([
+    askMusic({ type: 'yjam:show-page', to: visible ? 'wave' : 'liked' }, WAVE_MOVE_MS),
+    navigated.then(() => 'reloaded'),
+  ]);
+  if (!contents.isDestroyed()) contents.removeListener('did-navigate', onNavigate);
+  waveMoving = false;
+  if (result === 'reloaded') { waveOff = true; return; }
+  if (visible) waveLeft = false; // одна попытка: потом человек мог уже сам уйти на другую страницу
+  else if (!result || !result.ok) waveRetryAt = Date.now() + WAVE_RETRY_MS;
+  // Пока переходили, окно успели показать или спрятать.
+  if (mainWindow && musicVisible() !== visible) syncWave();
+}
+
 // Клик по значку в Доке и повторный запуск: показываем то, что открыто сейчас, а режим не меняем.
 // Плеер без булавки иначе было бы не достать из-под других окон. В режиме трея окон нет, открываем полное.
 function revealApp() {
@@ -512,6 +559,7 @@ function createMainWindow(startPath = null) {
   mainWindow.contentView.addChildView(musicView);
   layoutMusic();
   mainWindow.on('resize', () => { layoutMusic(); layoutSettings(); });
+  for (const event of ['show', 'hide', 'minimize', 'restore']) mainWindow.on(event, syncWave);
   mainWindow.on('blur', () => { if (settingsHost === 'main') closeSettings(); });
 
   mainWindow.on('closed', () => {
@@ -805,6 +853,7 @@ async function poll() {
       restorePlayback(status);
       rememberPlayback(status);
       openPendingLink();
+      syncWave();
     }
   } finally {
     polling = false;

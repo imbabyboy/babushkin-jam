@@ -9,6 +9,7 @@
   const HEARTBEAT_MS = 5000;      // ведущий шлёт позицию
   const FOLLOW_CHECK_MS = 3000;   // ведомый сверяется с комнатой
   const ECHO_MS = 1500;           // сколько живёт ожидание своего события
+  const SHOW_PAGE_MS = 20000;     // предел на переход между страницами сайта (showPage)
   const SWITCH_MS = 90000;        // предел на включение трека (с перелистыванием альбома)
   const SETTLE_MS = 1500;         // после смены трека события паузы/перемотки — не от человека
   const OWN_TRACK_MS = 5000;      // сколько ждём от сервера трек, который включили сами
@@ -542,6 +543,11 @@
         ownTrackUntil = r.ok ? Date.now() + OWN_TRACK_MS : 0;
         reply(r);
       });
+      return true;
+    }
+    // Приложение: скрытое окно уходит с «Моей волны» и возвращается на неё. Трек не меняется, комнате сообщать нечего.
+    if (msg.type === 'yjam:show-page') {
+      pageCall('showPage', { to: msg.to }, SHOW_PAGE_MS).then(reply);
       return true;
     }
     if (msg.type === 'yjam:resync') {
