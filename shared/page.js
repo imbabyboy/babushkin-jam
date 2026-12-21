@@ -432,6 +432,33 @@
     try { sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ url, at: Date.now() })); } catch (e) {}
   }
 
+  // Приложение уводит скрытое окно с «Моей волны» и возвращает обратно (main.js, syncWave).
+  // Только кликом по ссылке сайта: router.push с аккаунтом кончается полной перезагрузкой (см. playDirect),
+  // а клик по меню — нет (проверено 22 декабря 2026). Перезагрузка оборвала бы музыку, поэтому запасного пути нет.
+  // Адрес «Мне нравится» у каждого аккаунта свой (/playlists/lk.<id>), ссылка на него есть в «Коллекции».
+  // Не нашлась — остаёмся в «Коллекции»: анимации волны там тоже нет.
+  const WAVE_PATH = '/';
+  const COLLECTION_PATH = '/collection';
+  const LIKED_LINK = 'a[href^="/playlists/lk."]';
+  const PAGE_LINK_WAIT_MS = 5000;
+
+  async function clickTo(path, selector = `a[href="${path}"]`) {
+    if (path && location.pathname === path) return true;
+    const link = await waitFor(() => document.querySelector(selector), PAGE_LINK_WAIT_MS);
+    if (!link) return false;
+    const target = new URL(link.href).pathname;
+    link.click();
+    return !!(await waitFor(() => location.pathname === target, PAGE_LINK_WAIT_MS));
+  }
+
+  async function showPage({ to }) {
+    if (to === 'wave') return { ok: await clickTo(WAVE_PATH), path: location.pathname };
+    if (to !== 'liked') return { ok: false, error: 'неизвестная страница' };
+    if (!(await clickTo(COLLECTION_PATH))) return { ok: false, path: location.pathname };
+    await clickTo(null, LIKED_LINK);
+    return { ok: true, path: location.pathname };
+  }
+
   const onTrackPage = (id) => new RegExp(`/track/${id}/?$`).test(location.pathname);
 
   // Трек альбома включаем прямо в плеере сайта, как это делают его собственные кнопки, — без перехода
@@ -1051,6 +1078,8 @@
       const playing = await waitFor(() => { const s = commands.state(); return s.ok && !s.paused; }, 5000);
       return { ok: !!playing, method: 'page-button', button: labelOf(btn) };
     },
+
+    showPage,
 
     queue: readQueue,
     queuePlay: playFromQueue,
