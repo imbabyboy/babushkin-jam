@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const {
   app, BrowserWindow, Menu, Tray, WebContentsView, clipboard, globalShortcut, ipcMain, nativeImage, net,
-  protocol, screen, session, shell,
+  protocol, screen, session, shell, systemPreferences,
 } = require('electron');
 const { pathToFileURL } = require('url');
 const { createStore } = require('./store');
@@ -82,6 +82,7 @@ let tray = null;
 let trayFilled = false;  // значок в строке меню: залитый (играет) или контур
 let trayJam = false;     // на значке два человечка (в комнате) или нотка
 let trayIdleTimer = null;
+let trayToggles = 0;     // нажатия «плей / пауза» в приложении, которые страница ещё выполняет
 let trayPanel = null;
 let trayPanelHeight = 0;
 let trayPanelHiddenAt = 0;
@@ -278,9 +279,13 @@ function reloadMusic() {
 
 // Результат показываем сразу, а не при следующем опросе: иначе кажется, что кнопка не сработала.
 async function control(action) {
-  const result = await askMusic({ type: 'yjam:control', action });
-  poll();
-  return result;
+  const shown = action === 'toggle' && showTrayToggle();
+  try {
+    return await askMusic({ type: 'yjam:control', action });
+  } finally {
+    if (shown) trayToggles--;
+    poll();
+  }
 }
 
 // ---------- ссылки из других программ ----------
@@ -1148,7 +1153,7 @@ function setTrayLook(filled, jam) {
 }
 
 function refreshTrayImage() {
-  if (!IS_MAC) return;
+  if (!IS_MAC || trayToggles) return; // нажатие уже показано, а ответ страницы может быть ещё до него
   // Страница не ответила или перезагружается: про комнату ничего не известно, рисунок оставляем.
   const jam = lastStatus.status ? !!roomInfo() : trayJam;
   if (isPlaying()) {
@@ -1164,6 +1169,20 @@ function refreshTrayImage() {
       setTrayLook(false, trayJam);
     }, TRAY_IDLE_DELAY_MS);
   }
+}
+
+// Окно свёрнуто: плей и паузу нажимают нашими кнопками, со сменой трека их не спутать, значок меняем сразу.
+// Не сработало — следующий опрос вернёт как было. В полном окне жмут и на самом сайте, там всё по опросу
+// и с задержкой TRAY_IDLE_DELAY_MS. true — нажатие показано, control() снимет его после ответа страницы.
+function showTrayToggle() {
+  if (!IS_MAC || prefs().mode === 'full' || currentPage() !== 'music') return false;
+  // Второе нажатие подряд: lastStatus ещё старый, отталкиваемся от показанного.
+  const playing = trayToggles ? trayFilled : isPlaying();
+  trayToggles++;
+  clearTimeout(trayIdleTimer);
+  trayIdleTimer = null;
+  setTrayLook(!playing, trayJam);
+  return true;
 }
 
 function createTray() {
@@ -1241,6 +1260,22 @@ function hideTrayPanel() {
   if (!trayPanel || !trayPanel.isVisible()) return;
   trayPanelHiddenAt = Date.now();
   trayPanel.hide();
+}
+
+// Наше приложение активно (на экране плеер): строка меню тоже наша, и клик по ней фокус у панели не забирает,
+// blur не приходит. Зато система сообщает о начале работы с меню, даже если кликнули по пустому месту.
+// Клик по самой иконке не трогаем: его обработает toggleTrayPanel.
+function watchMenuBar() {
+  if (!IS_MAC) return;
+  systemPreferences.subscribeLocalNotification('NSMenuDidBeginTrackingNotification', () => {
+    if (!tray || !trayPanel || !trayPanel.isVisible()) return;
+    const icon = tray.getBounds();
+    const { x, y } = screen.getCursorScreenPoint();
+    // У каждого экрана своя строка меню; меню внутри самой панели сюда попадать не должны.
+    const inMenuBar = y < screen.getDisplayNearestPoint({ x, y }).bounds.y + icon.height;
+    const onIcon = x >= icon.x && x < icon.x + icon.width && y >= icon.y && y < icon.y + icon.height;
+    if (inMenuBar && !onIcon) hideTrayPanel();
+  });
 }
 
 function applyTrayIcon() {
@@ -1332,8 +1367,8 @@ function setupIpc() {
   handle('yjam:music-ready', () => currentPage() === 'music');
   handle('yjam:ask-music', async (msg) => {
     if (!msg || !MUSIC_MESSAGES.has(msg.type)) return null;
+    if (msg.type === 'yjam:control') return control(msg.action);
     const result = await askMusic(msg);
-    if (msg.type === 'yjam:control') poll();
     // Попап предлагает открыть вкладку, пока плей не нажимали на самой странице. Здесь звук включается и так.
     return msg.type === 'yjam:status' && result ? { ...result, canPlay: true, restoring: isRestoring(), opening: !!pendingLink || linkOpening } : result;
   });
@@ -1465,6 +1500,7 @@ if (!app.requestSingleInstanceLock()) {
     applyTrayIcon();
     applyHotkeys();
     applyMode(prefs().mode);
+    watchMenuBar();
     setInterval(poll, POLL_MS);
     // Из исходников схема зарегистрировалась бы на сам electron — только в установленном приложении.
     if (app.isPackaged) app.setAsDefaultProtocolClient(links.SCHEME);
