@@ -164,6 +164,7 @@ function rememberPlayback(status, force = false) {
       position: nearEnd ? 0 : Math.round(player.position),
       paused: !!player.paused,
       savedAt: Date.now(),
+      playedAt: player.paused ? lastPlayedAt(playback) : Date.now(),
     },
   });
 }
@@ -176,6 +177,13 @@ function saveQueue(tracks, currentId) {
 
 function forgetPlayback() {
   playbackStore.remove(['playback', 'queue']);
+}
+
+// Когда музыка последний раз играла здесь. Версии до 1.10.6 этого не записывали: если вышли, пока она играла, это время выхода.
+function lastPlayedAt(playback) {
+  if (!playback) return 0;
+  if (playback.playedAt !== undefined) return playback.playedAt;
+  return playback.paused ? 0 : playback.savedAt || 0;
 }
 
 // Сохранённое при выходе, если с тех пор прошло не больше RESTORE_FRESH_MS. Старое не возвращаем.
@@ -210,8 +218,8 @@ function roomDecides(status) {
 }
 
 // Трек придётся включить, поэтому на это время выключаем звук окна.
-// После запуска возвращаем, только если вышли недавно и сайт показал тот же трек: другой трек значит,
-// что музыку слушали на другом устройстве, и его не перебиваем. После Cmd+R возвращаем всегда.
+// После запуска возвращаем, только если вышли недавно. Сайт может показать другой трек — с другого устройства,
+// причём и старый: если недавно играло здесь, возвращаем своё, иначе чужой не перебиваем. После Cmd+R возвращаем всегда.
 async function restorePlayback(status) {
   if (restoreState !== 'waiting' || !status.player || !status.player.ok) return;
   if (!prefs().rememberPlayback) {
@@ -233,7 +241,8 @@ async function restorePlayback(status) {
     return;
   }
   restoreState = 'running';
-  const keepOther = !restoreAfterReload;
+  const playedRecently = Date.now() - lastPlayedAt(playback) <= RESTORE_FRESH_MS;
+  const keepOther = !restoreAfterReload && !playedRecently;
   restoreAfterReload = false;
   const contents = musicContents();
   let onNavigate = null;
@@ -246,7 +255,7 @@ async function restorePlayback(status) {
       navigated.then(() => ({ ok: false, error: 'страница перезагрузилась' })),
     ]);
     // На сайт с аккаунтом можно посмотреть только у автора: по этой записи видно, что случилось при запуске.
-    playbackStore.set({ lastRestore: { result, track: playback.id, position: playback.position } });
+    playbackStore.set({ lastRestore: { at: new Date().toISOString(), result, keepOther, track: playback.id, position: playback.position } });
     if (result && result.skipped) dropSavedPlayback();
   } finally {
     if (!contents.isDestroyed()) {
