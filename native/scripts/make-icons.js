@@ -26,18 +26,22 @@ const JAR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <path d="M510 530l130 42v62l-130-42z" fill="#2B1B1B"/>
 </svg>`;
 
-// Наушники из виджета: PHONES в overlay.js. На macOS цвет задаёт система, важна только прозрачность.
-const phones = (color) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}"
-  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M4 15v-3a8 8 0 0 1 16 0v3"/>
-  <rect x="2.5" y="14" width="4.5" height="7" rx="1.5" fill="${color}"/>
-  <rect x="17" y="14" width="4.5" height="7" rx="1.5" fill="${color}"/>
+// Та же банка силуэтом для строки меню macOS, нотка вырезана насквозь. Цвет задаёт система, важна только прозрачность.
+// Сетка 16×16: края стоят на целых точках, иначе на обычном (не Retina) экране они размываются.
+const JAR_MONO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <mask id="note" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16">
+    <rect width="16" height="16" fill="#fff"/>
+    <ellipse cx="7.25" cy="11.75" rx="1.75" ry="1.25"/>
+    <path d="M8 7h1l1.5 1v2l-1.5-1v2.75h-1z"/>
+  </mask>
+  <rect x="3" y="1" width="10" height="3" rx="1"/>
+  <rect x="2" y="5" width="12" height="10" rx="2.5" mask="url(#note)"/>
 </svg>`;
 
 const TARGETS = [
   { file: 'icon.png', size: 1024, svg: JAR },
-  { file: 'trayTemplate.png', size: 16, svg: phones('#000') },
-  { file: 'trayTemplate@2x.png', size: 32, svg: phones('#000') },
+  { file: 'trayTemplate.png', size: 16, svg: JAR_MONO },
+  { file: 'trayTemplate@2x.png', size: 32, svg: JAR_MONO },
   { file: 'tray.png', size: 32, svg: JAR },
 ];
 
