@@ -35,6 +35,7 @@ const MINI_WIDTH = 340;
 const SETTINGS_READY_MAX_MS = 1000; // страница ещё грузится: дальше показываем как есть
 const TRAY_PANEL_WIDTH = 320;
 const TRAY_PANEL_GAP = 6;
+const TRAY_IDLE_DELAY_MS = 1200; // чуть дольше опроса: между треками музыка на миг «на паузе», значок не должен мигать
 const TRAY_PANEL_REOPEN_MS = 300; // клик по иконке сначала убирает фокус с панели и прячет её, открывать снова не надо
 const MINI_NANO_WIDTH = 120; // три кнопки и поля вокруг них
 const MINI_NORMAL_WIDTH = 380;
@@ -78,6 +79,9 @@ let toolbarAnchors = null; // кнопки «Джем» и «Настройки�
 let playerHeight = MINI_MIN_HEIGHT;
 let playerOffset = 0;    // настройки над плеером: на столько плеер ниже верха окна
 let tray = null;
+let trayFilled = false;  // значок в строке меню: залитый (играет) или контур
+let trayJam = false;     // на значке два человечка (в комнате) или нотка
+let trayIdleTimer = null;
 let trayPanel = null;
 let trayPanelHeight = 0;
 let trayPanelHiddenAt = 0;
@@ -870,6 +874,7 @@ async function poll() {
     lastStatus = { page, status };
     pushStatus();
     refreshMenus();
+    refreshTrayImage();
     if (status) {
       restorePlayback(status);
       rememberPlayback(status);
@@ -1119,9 +1124,41 @@ function refreshMenus(force = false) {
   }
 }
 
+// На macOS банка залита, пока музыка играет, иначе — контур. На ней нотка, в комнате — два человечка.
+// На Windows значок цветной и один.
+function trayImage() {
+  const file = IS_MAC ? `tray${trayJam ? 'Jam' : ''}${trayFilled ? '' : 'Idle'}Template.png` : 'tray.png';
+  return nativeImage.createFromPath(path.join(ASSETS, file));
+}
+
+function setTrayLook(filled, jam) {
+  if (trayFilled === filled && trayJam === jam) return;
+  trayFilled = filled;
+  trayJam = jam;
+  if (tray) tray.setImage(trayImage());
+}
+
+function refreshTrayImage() {
+  if (!IS_MAC) return;
+  // Страница не ответила или перезагружается: про комнату ничего не известно, рисунок оставляем.
+  const jam = lastStatus.status ? !!roomInfo() : trayJam;
+  if (isPlaying()) {
+    clearTimeout(trayIdleTimer);
+    trayIdleTimer = null;
+    setTrayLook(true, jam);
+    return;
+  }
+  setTrayLook(trayFilled, jam);
+  if (trayFilled && !trayIdleTimer) {
+    trayIdleTimer = setTimeout(() => {
+      trayIdleTimer = null;
+      setTrayLook(false, trayJam);
+    }, TRAY_IDLE_DELAY_MS);
+  }
+}
+
 function createTray() {
-  const icon = nativeImage.createFromPath(path.join(ASSETS, IS_MAC ? 'trayTemplate.png' : 'tray.png'));
-  tray = new Tray(icon);
+  tray = new Tray(trayImage());
   createTrayPanel();
   tray.on('right-click', toggleTrayPanel);
   // На Windows левая кнопка по привычке управляет плеером.
