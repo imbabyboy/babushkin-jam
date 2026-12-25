@@ -12,7 +12,7 @@
 #                     Например 127.0.0.1:8081, если порт 80 занят nginx и он проксирует туда домен.
 #   JAM_CADDY_SITES   адреса для Caddy вместо домена, см. docs/SELF_HOSTING.md
 #   JAM_SUBDOMAINS    1, если сервисы отвечают на поддоменах sync и share, см. docs/SELF_HOSTING.md
-#   JAM_OWNER_NAMES   имена автора через запятую: его сессии журнал использования помечает как «мои»
+#   JAM_OWNER_NAMES   имена владельца сервера через запятую: его сессии журнал использования помечает как «мои»
 #                     (services/rooms/usage.js; журнал — $DIR/data/usage.jsonl, смотреть: node tools/jam-usage.js)
 set -e
 

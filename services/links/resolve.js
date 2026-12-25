@@ -6,7 +6,7 @@ import { channelName, cleanTitle } from './providers/youtube.js';
 export const MAX_LINK_LENGTH = 1000;
 
 // Яндекс Музыка и Spotify отдают название в мета-тегах только ботам, браузеру — пустую заготовку под JS
-// (проверено 26 ноября 2026, в том числе с VPS).
+// (проверено 26 ноября 2026, в том числе с сервера).
 const BOT_HEADERS = { 'User-Agent': 'TelegramBot (like TwitterBot)', 'Accept-Language': 'ru' };
 const YANDEX_HOST = /^music\.yandex\.(ru|com|by|kz|uz)$/;
 const YOUTUBE_HOSTS = ['www.youtube.com', 'youtube.com', 'm.youtube.com', 'music.youtube.com'];

@@ -14,8 +14,8 @@ export function readConfig(env = process.env) {
     youtubeApiKey: env.YOUTUBE_API_KEY || '',
     // Один поиск стоит 100 единиц из 10 000 в день. Запас оставляем на случай повторных запросов.
     youtubeDailySearches: Number(env.YOUTUBE_DAILY_SEARCHES) || 90,
-    // Без ключа разбираем обычную страницу поиска YouTube, YouTube Music и SoundCloud. Условия этих сервисов такое запрещают
-    // и могут заблокировать IP, поэтому есть выключатель и дневной предел на каждый сервис.
+    // Без ключа разбираем обычную страницу поиска YouTube, YouTube Music и SoundCloud.
+    // Есть выключатель и дневной предел на каждый сервис.
     pageSearch: env.PAGE_SEARCH !== 'off',
     pageSearchesPerDay: Number(env.PAGE_SEARCHES_PER_DAY) || 300,
   };

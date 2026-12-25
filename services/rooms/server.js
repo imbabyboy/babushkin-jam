@@ -16,7 +16,7 @@ const EMPTY_ROOM_TTL_MS = Number(process.env.EMPTY_ROOM_TTL_MS) || 5 * 60 * 1000
 
 const rooms = new Map(); // code -> room
 
-// Журнал сессий для понимания нагрузки (usage.js). Имена автора — из окружения, в репозитории их нет.
+// Журнал сессий для понимания нагрузки (usage.js). Имена владельца — из окружения, в репозитории их нет.
 const usage = createUsageLog({
   file: process.env.USAGE_LOG || new URL('./data/usage.jsonl', import.meta.url).pathname,
   ownerNames: (process.env.JAM_OWNER_NAMES || '').split(','),
