@@ -255,7 +255,7 @@ async function restorePlayback(status) {
       askMusic({ type: 'yjam:restore', ...playback, keepOther, timeoutMs: RESTORE_TIMEOUT_MS }, RESTORE_TIMEOUT_MS),
       navigated.then(() => ({ ok: false, error: 'страница перезагрузилась' })),
     ]);
-    // На сайт с аккаунтом можно посмотреть только у автора: по этой записи видно, что случилось при запуске.
+    // Без входа в аккаунт запуск не повторить: по этой записи видно, что случилось.
     playbackStore.set({ lastRestore: { at: new Date().toISOString(), result, keepOther, track: playback.id, position: playback.position } });
     if (result && result.skipped) dropSavedPlayback();
   } finally {
@@ -345,7 +345,7 @@ async function openPendingLink() {
   ]);
   if (!contents.isDestroyed()) contents.removeListener('did-navigate', onNavigate);
   const reloaded = result === 'reloaded';
-  // Как с возвратом трека: на сайт с аккаунтом можно посмотреть только у автора, поэтому итог записываем.
+  // Как с возвратом трека: без входа в аккаунт это не повторить, поэтому итог записываем.
   playbackStore.set({ lastLink: {
     at: new Date(started).toISOString(), path: link.path, ms: Date.now() - started, reloaded, retry: !!link.retry,
     result: reloaded ? null : result,

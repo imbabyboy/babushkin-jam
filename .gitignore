@@ -2,7 +2,7 @@ node_modules/
 .DS_Store
 dist/
 .env
-# макеты из Claude Design — локально, в них адрес сервера
+# макеты — локально, в них адрес сервера
 babushkin-jam-ui-mockups/
 # приложение: generated/ собирается из shared/ и extension/
 native/generated/
@@ -10,3 +10,9 @@ native/generated/
 services/links/*.db*
 # журнал сессий сервера комнат при локальном запуске
 services/rooms/data/
+# внутренние заметки и настройки инструментов — только локально
+local/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
