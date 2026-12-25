@@ -1,19 +1,11 @@
 name: Release
 
-# Мерж в main, который меняет расширение или приложение, собирает их и обновляет релиз.
+# Запасной способ, только вручную (Actions → Release → Run workflow). Обычно релиз собирает и публикует
+# tools/release.sh на компьютере автора: машин macOS у GitHub часто не хватает, и релизы не выходили.
 # Номер релиза — версия расширения, её же получает приложение: новая версия создаёт новый релиз,
 # при той же заменяются файлы, а установленные приложения кнопку обновления не покажут.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'extension/**'
-      - 'shared/**'
-      - 'native/**'
-      - 'assets/**'
-      - 'tools/build*'
-      - '.github/workflows/release.yml'
 
 permissions:
   contents: read
@@ -106,21 +98,7 @@ jobs:
           ls -l
 
       - name: Заметки из CHANGELOG.md
-        run: |
-          section() { awk -v h="## [$1]" 'index($0, h) == 1 {f=1; next} /^(## )?\[/ {f=0} f' CHANGELOG.md; }
-          body=$(section "$VERSION")
-          [ -n "$body" ] || body=$(section Unreleased)
-          {
-            printf 'Коммит %s.\n\n' "$GITHUB_SHA"
-            cat <<'NOTE'
-          **Первый запуск приложения.** Оно пока не подписано сертификатом разработчика, поэтому система его предупредит:
-
-          - **macOS:** после установки выполните в Терминале `xattr -cr /Applications/babushkin-jam.app`.
-          - **Windows:** в окне SmartScreen нажмите «Подробнее» → «Выполнить в любом случае».
-
-          NOTE
-            printf '%s\n' "$body"
-          } > notes.md
+        run: sh tools/release-notes.sh "$VERSION" "$GITHUB_SHA" > notes.md
 
       - name: Публикация
         env:

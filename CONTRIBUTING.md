@@ -86,7 +86,7 @@ node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json'))"
 ## Релиз
 
 1. Поднять `version` в `extension/manifest.json` и дописать `CHANGELOG.md`. Этот номер получает и приложение: кнопка «Обновить» появляется только при новой версии, поэтому правка только в приложении тоже требует нового номера.
-2. Смержить в `main`. Если менялось расширение или приложение, GitHub Actions соберёт zip, два dmg и exe. Новая версия создаст релиз `v<версия>`, при той же версии файлы в нём заменятся. Тег ставить не нужно.
+2. Запустить задачу VS Code «git commit and push» на Mac. До коммита она прогонит тесты и соберёт zip, два dmg и exe (`tools/release.sh build`), упавшая сборка коммит не создаст. После пуша опубликует релиз `v<версия>` (`tools/release.sh publish`), нужен вход `gh auth login`. Если релиз с этой версией уже есть, коммит идёт без сборки. Тег ставить не нужно. Затем смержить в `main`. Запасной способ — собрать на GitHub: Actions → Release → Run workflow.
 3. Проверить файлы на странице [релизов](https://github.com/imbabyboy/babushkin-jam/releases).
 4. Загрузить zip в [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) → babushkin-jam → «Пакет» → «Загрузить новый пакет» и отправить на проверку.
 5. Если менялся сервер — задеплоить его до релиза расширения (`sh deploy/deploy.sh`, см. [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)).

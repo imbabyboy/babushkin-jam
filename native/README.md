@@ -56,7 +56,7 @@ npm run dist:win        # ../dist/native/babushkin-jam Setup <версия>.exe
 
 Версия приложения берётся из `extension/manifest.json`, в `package.json` её поднимать не нужно. При запуске из исходников (`npm start`) видна версия 0.0.0, обновления не проверяются. Тесты обновления: `npm test`.
 
-Обе сборки делаются и на Mac. На GitHub их собирает workflow «Release» при мерже в `main`, готовые файлы — на странице [релизов](https://github.com/imbabyboy/babushkin-jam/releases).
+Обе сборки делаются и на Mac. Для релиза их собирает `tools/release.sh` (задача VS Code «git commit and push»), готовые файлы — на странице [релизов](https://github.com/imbabyboy/babushkin-jam/releases).
 
 ## Первый запуск собранного приложения
 

@@ -191,9 +191,9 @@
     },
     {
       "label": "git commit and push",
-      "detail": "Добавление, коммит и отправка на удаленный репозиторий",
+      "detail": "Добавление, сборка, коммит, пуш и релиз. Сборка упала — коммита нет; релиз с этой версией уже есть — без сборки",
       "type": "shell",
-      "command": "git add . && GIT_BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD) && git commit -m \"${GIT_BRANCH_NAME} | ${input:commitMessage}\" && git push origin ${GIT_BRANCH_NAME}",
+      "command": "git add . && sh tools/release.sh build && GIT_BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD) && git commit -m \"${GIT_BRANCH_NAME} | ${input:commitMessage}\" && git push origin ${GIT_BRANCH_NAME} && sh tools/release.sh publish",
       "problemMatcher": [],
       "group": {
         "kind": "build",

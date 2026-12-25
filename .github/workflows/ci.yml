@@ -24,7 +24,7 @@ jobs:
         run: |
           node native/scripts/bundle.js
           for f in services/rooms/server.js shared/*.js extension/src/*.js extension/popup/*.js tools/*.js native/src/*.js native/src/mini/*.js native/src/toolbar/*.js native/src/tray/*.js native/src/settings/*.js native/scripts/*.js native/generated/*.js native/generated/settings/*.js; do node --check "$f"; done
-          sh -n tools/build.sh
+          for f in tools/*.sh; do sh -n "$f"; done
 
       - name: Обновление приложения
         run: node --test native/test/updater.test.js native/test/queue-merge.test.js
